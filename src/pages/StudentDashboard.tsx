@@ -1,14 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { Layout } from '../components/ui/Layout';
 import { useStore } from '../lib/store';
-import { FileText, CheckCircle2, UserCircle, Upload, TrendingUp, HelpCircle, X, Info, LayoutDashboard, Sparkles, GraduationCap, ShieldCheck, CheckSquare, History, Users, BookOpen, AlertTriangle } from 'lucide-react';
+import { FileText, CheckCircle2, UserCircle, Upload, TrendingUp, HelpCircle, X, Info, Sparkles, GraduationCap, ShieldCheck, BookOpen, AlertTriangle, Download } from 'lucide-react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { matchesMonth } from '../lib/utils';
 import { Question } from '../types';
 import { ProgressChart } from '../components/ProgressChart';
+import { generateStudentReportPdf } from '../lib/studentReportPdf';
 
 export default function StudentDashboard() {
-  const { currentUser, questions, assessments, addAssessment, settings, updateUser, taskTemplates, studentTasks } = useStore();
+  const { currentUser, users, questions, assessments, addAssessment, settings, updateUser, taskTemplates, studentTasks, cceMarks, skillClubMarks } = useStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
 
@@ -208,24 +209,42 @@ export default function StudentDashboard() {
                       View your verified marks, attendance records, and faculty behavioural evaluations for the current term.
                     </p>
                     {!isReportReady && (
-                      <div className="flex items-center gap-2 px-3 py-1.5 bg-rose-500/20 border border-rose-500/30 rounded-xl animate-pulse">
-                        <AlertTriangle className="w-3.5 h-3.5 text-rose-400" />
-                        <span className="text-[9px] font-black uppercase tracking-widest text-rose-200">Report Pending: Data Incomplete</span>
+                      <div className="flex items-center gap-2 px-3 py-1.5 bg-amber-500/20 border border-amber-500/30 rounded-xl">
+                        <AlertTriangle className="w-3.5 h-3.5 text-amber-400" />
+                        <span className="text-[9px] font-black uppercase tracking-widest text-amber-200">Provisional: Evaluations In Progress</span>
                       </div>
                     )}
                   </div>
                 </div>
-                <div className="flex flex-col items-center gap-3">
+                <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                   <button 
                     onClick={() => navigate(`/report/${currentUser?.id}`)}
-                    className={`px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.2em] transition-all shadow-xl flex items-center gap-3 active:scale-95 ${isReportReady ? 'bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20' : 'bg-slate-700 text-slate-400 cursor-not-allowed shadow-none'}`}
+                    className="px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.15em] transition-all shadow-xl flex items-center justify-center gap-2.5 active:scale-95 bg-indigo-600 hover:bg-indigo-700 text-white shadow-indigo-500/20"
                   >
                     <FileText className="w-4 h-4" /> 
-                    {isReportReady ? 'View Full Report Card' : 'Report Incomplete'}
+                    View Report Card
                   </button>
-                  {!isReportReady && (
-                    <p className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">Requires finalized assessments & tasks</p>
-                  )}
+                  <button 
+                    onClick={() => {
+                      if (!currentUser) return;
+                      const { doc, fileName } = generateStudentReportPdf({
+                        student: currentUser,
+                        users,
+                        questions,
+                        assessments,
+                        cceMarks,
+                        skillClubMarks,
+                        studentTasks,
+                        taskTemplates,
+                        settings,
+                      });
+                      doc.save(fileName);
+                    }}
+                    className="px-6 py-4 rounded-2xl font-black text-xs uppercase tracking-[0.15em] transition-all shadow-xl flex items-center justify-center gap-2.5 active:scale-95 bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-500/20"
+                  >
+                    <Download className="w-4 h-4" /> 
+                    Download PDF
+                  </button>
                 </div>
               </div>
             </div>

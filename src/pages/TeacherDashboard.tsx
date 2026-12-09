@@ -2,19 +2,18 @@ import React, { useState, useEffect } from 'react';
 import { Layout } from '../components/ui/Layout';
 import { useStore } from '../lib/store';
 import { 
-  FileText, CheckCircle2, ChevronRight, ChevronLeft, Search, Upload, 
-  TrendingUp, HelpCircle, Users, BarChart3, BookOpen, Sparkles, Bot, 
-  AlertCircle, Check, RefreshCw, LayoutDashboard, ShieldCheck, GraduationCap, 
-  CheckSquare, History, X, UserCheck, Star, ThumbsUp, ArrowRight, RotateCcw, 
-  Award, Clock
+  FileText, CheckCircle2, ChevronRight, ChevronLeft, Search, 
+  TrendingUp, GraduationCap, ShieldCheck, CheckSquare, History, X, 
+  AlertCircle, Check, ArrowRight, RotateCcw, Download
 } from 'lucide-react';
-import { motion, AnimatePresence } from 'motion/react';
+import { motion } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CCEMarksManager } from '../components/CCEMarksManager';
 import { CCEMarksSummary } from '../components/CCEMarksSummary';
 import { TeacherTaskVerifier } from '../components/TeacherTaskVerifier';
 import { Question, User } from '../types';
 import { ProgressChart } from '../components/ProgressChart';
+import { generateStudentReportPdf } from '../lib/studentReportPdf';
 
 export default function TeacherDashboard() {
   const { 
@@ -26,7 +25,11 @@ export default function TeacherDashboard() {
     settings, 
     updateUser, 
     getAIInsights, 
-    mentorInsights 
+    mentorInsights,
+    cceMarks,
+    skillClubMarks,
+    studentTasks,
+    taskTemplates
   } = useStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -371,6 +374,27 @@ export default function TeacherDashboard() {
                       >
                         <FileText className="w-3.5 h-3.5" /> Full Report
                       </button>
+                      <button
+                        onClick={() => {
+                          if (!selectedStudentObj) return;
+                          const { doc, fileName } = generateStudentReportPdf({
+                            student: selectedStudentObj,
+                            users,
+                            questions,
+                            assessments,
+                            cceMarks,
+                            skillClubMarks,
+                            studentTasks,
+                            taskTemplates,
+                            settings,
+                          });
+                          doc.save(fileName);
+                        }}
+                        className="px-3 py-2 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 shadow-md shadow-emerald-500/20"
+                        title="Download Report Card PDF"
+                      >
+                        <Download className="w-3.5 h-3.5" /> PDF
+                      </button>
                     </div>
                   </div>
 
@@ -697,7 +721,29 @@ export default function TeacherDashboard() {
                                 </div>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2.5">
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  const { doc, fileName } = generateStudentReportPdf({
+                                    student,
+                                    users,
+                                    questions,
+                                    assessments,
+                                    cceMarks,
+                                    skillClubMarks,
+                                    studentTasks,
+                                    taskTemplates,
+                                    settings,
+                                  });
+                                  doc.save(fileName);
+                                }}
+                                className="p-2 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-600 hover:text-white border border-emerald-200 transition-all"
+                                title="Download Report Card PDF"
+                              >
+                                <Download className="w-3.5 h-3.5" />
+                              </button>
                               {hasAssessed ? (
                                 <span className="text-[10px] font-black uppercase text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-lg border border-emerald-200">
                                   Completed

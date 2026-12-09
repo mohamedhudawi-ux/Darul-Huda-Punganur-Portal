@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Layout } from '../components/ui/Layout';
 import { useStore } from '../lib/store';
-import { Upload, Plus, Trash2, Edit2, Check, X, FileSpreadsheet, Users, UserPlus, Eye, EyeOff, FileText, Settings as SettingsIcon, Printer, Cloud, RefreshCw, Search, BookOpen, HelpCircle, History, Sparkles, TrendingUp, ShieldCheck, CheckCircle2, GraduationCap, CheckSquare } from 'lucide-react';
+import { Upload, Plus, Trash2, Edit2, Check, X, FileSpreadsheet, Users, UserPlus, Eye, EyeOff, FileText, Settings as SettingsIcon, Printer, Cloud, RefreshCw, Search, BookOpen, HelpCircle, History, Sparkles, TrendingUp, ShieldCheck, CheckCircle2, GraduationCap, CheckSquare, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CCEMarksManager } from '../components/CCEMarksManager';
@@ -10,13 +10,15 @@ import { SkillClubManager } from '../components/SkillClubManager';
 import { TaskTemplateManager } from '../components/TaskTemplateManager';
 import { TeacherTaskVerifier } from '../components/TeacherTaskVerifier';
 import { CampusConfig } from '../components/admin/CampusConfig';
+import { CCEMasterPdfModal } from '../components/admin/CCEMasterPdfModal';
 import { User } from '../types';
 import { matchesMonth } from '../lib/utils';
+import { generateStudentReportPdf } from '../lib/studentReportPdf';
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
 export default function AdminDashboard() {
-  const { currentUser, questions, addQuestion, deleteQuestion, toggleQuestion, updateQuestion, users, addUser, addUsers, updateUser, deleteUsers, impersonate, settings, updateSettings, subjects, addSubject, addSubjects, deleteSubject, deleteSubjects, assessments, cceMarks, taskTemplates, studentTasks, assessmentLogs, loading, forceCloudRefresh } = useStore();
+  const { currentUser, questions, addQuestion, deleteQuestion, toggleQuestion, updateQuestion, users, addUser, addUsers, updateUser, deleteUsers, impersonate, settings, updateSettings, subjects, addSubject, addSubjects, deleteSubject, deleteSubjects, assessments, cceMarks, skillClubMarks, taskTemplates, studentTasks, assessmentLogs, loading, forceCloudRefresh } = useStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   
@@ -29,6 +31,7 @@ export default function AdminDashboard() {
   const [selectedUserIds, setSelectedUserIds] = useState<Set<string>>(new Set());
   const [cceClassFilters, setCceClassFilters] = useState({ classGrade: '', section: '', subject: '', cceLevel: '' });
   const [reportType, setReportType] = useState<'all' | 'cce' | string>('all');
+  const [isMasterPdfOpen, setIsMasterPdfOpen] = useState(false);
 
   // Mentorship assignment state
   const [assignMentorId, setAssignMentorId] = useState('');
@@ -554,7 +557,9 @@ export default function AdminDashboard() {
 
   const filteredCceStudents = users.filter(u => 
     u.role === 'student' && 
-    u.classGrade === cceClassFilters.classGrade && 
+    (cceClassFilters.classGrade === '__ALL__'
+      ? true
+      : Boolean(cceClassFilters.classGrade) && u.classGrade === cceClassFilters.classGrade) && 
     (cceClassFilters.section ? u.section === cceClassFilters.section : true)
   );
 
@@ -1704,6 +1709,7 @@ export default function AdminDashboard() {
                     className="w-full rounded-lg border-slate-300 border p-2 text-sm focus:ring-blue-500 focus:border-blue-500 bg-white font-medium"
                   >
                     <option value="">Select Class Grade</option>
+                    <option value="__ALL__">All Classes</option>
                     {Array.from(new Set(users.filter(u => u.role === 'student' && u.classGrade).map(u => u.classGrade))).sort().map(grade => (
                       <option key={grade} value={grade}>{grade}</option>
                     ))}
@@ -1718,7 +1724,7 @@ export default function AdminDashboard() {
                     disabled={!cceClassFilters.classGrade}
                   >
                     <option value="">All Sections</option>
-                    {Array.from(new Set(users.filter(u => u.role === 'student' && u.classGrade === cceClassFilters.classGrade && u.section).map(u => u.section))).sort().map(sec => (
+                    {Array.from(new Set(users.filter(u => u.role === 'student' && (cceClassFilters.classGrade === '__ALL__' || u.classGrade === cceClassFilters.classGrade) && u.section).map(u => u.section))).sort().map(sec => (
                       <option key={sec} value={sec}>{sec}</option>
                     ))}
                   </select>
@@ -1744,16 +1750,18 @@ export default function AdminDashboard() {
 
             {filteredCceStudents.length > 0 ? (
               <div className="space-y-4 print-report-container class-report-print">
-                <div className="flex justify-between items-center mb-4 print:hidden">
+                <div className="flex flex-wrap justify-between items-center gap-3 mb-4 print:hidden">
                   <h4 className="font-black text-slate-900 uppercase tracking-widest text-sm">
                     {reportType === 'all' ? 'Master Roster' : reportType === 'cce' ? 'Academic Master' : `${reportType} Master`}
-                    <span className="text-slate-400 ml-2 font-bold">: Grade {cceClassFilters.classGrade} - {cceClassFilters.section || 'All Sections'}</span>
+                    <span className="text-slate-400 ml-2 font-bold">
+                      : {cceClassFilters.classGrade === '__ALL__' ? 'All Classes' : `Grade ${cceClassFilters.classGrade}`} - {cceClassFilters.section || 'All Sections'}
+                    </span>
                   </h4>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     <button onClick={exportToExcel} className="flex items-center gap-2 text-sm font-bold text-white bg-emerald-600 hover:bg-emerald-700 px-4 py-2 rounded-lg transition-colors shadow-sm">
                       <FileSpreadsheet className="w-4 h-4" /> Export to Excel
                     </button>
-                    <button onClick={() => window.print()} className="flex items-center gap-2 text-sm font-bold text-white bg-blue-700 hover:bg-blue-800 px-4 py-2 rounded-lg transition-colors shadow-sm">
+                    <button onClick={() => setIsMasterPdfOpen(true)} className="flex items-center gap-2 text-sm font-bold text-white bg-blue-700 hover:bg-blue-800 px-4 py-2 rounded-lg transition-colors shadow-sm">
                       <Printer className="w-4 h-4" /> Print Master Sheet
                     </button>
                   </div>
@@ -1915,8 +1923,8 @@ export default function AdminDashboard() {
                               <>
                                 {classSubjects.map(sub => {
                                   const subMarks = studentMarks.filter(m => m.subject === sub);
-                                  const sTotal = subMarks.reduce((a, b) => a + b.score, 0);
-                                  const sMax = subMarks.reduce((a, b) => a + b.maxScore, 0);
+                                  const sTotal = subMarks.reduce((a, b) => a + (b.score === 'Ab' ? 0 : Number(b.score) || 0), 0);
+                                  const sMax = subMarks.reduce((a, b) => a + (Number(b.maxScore) || 0), 0);
                                   const sOut30 = sMax > 0 ? (sTotal / sMax) * 30 : 0;
                                   return (
                                     <td key={sub} className="px-2 py-4 text-[10px] font-black text-slate-900 text-center border-l border-slate-50 min-w-[40px] print:px-1 print:py-1 print:text-[8px]">
@@ -1927,8 +1935,8 @@ export default function AdminDashboard() {
                                 {(() => {
                                   const totalOutOf30 = classSubjects.reduce<number>((sum, sub) => {
                                     const subMarks = studentMarks.filter(m => m.subject === sub);
-                                    const sTotal = subMarks.reduce<number>((a, b: any) => a + (b.score || 0), 0);
-                                    const sMax = subMarks.reduce<number>((a, b: any) => a + (b.maxScore || 0), 0);
+                                    const sTotal = subMarks.reduce<number>((a, b: any) => a + (b.score === 'Ab' ? 0 : Number(b.score) || 0), 0);
+                                    const sMax = subMarks.reduce<number>((a, b: any) => a + (Number(b.maxScore) || 0), 0);
                                     return sum + (sMax > 0 ? (sTotal / sMax) * 30 : 0);
                                   }, 0);
                                   const maxTotal = classSubjects.length * 30;
@@ -1966,9 +1974,31 @@ export default function AdminDashboard() {
                             )}
 
                             <td className="px-6 py-4 text-right print:hidden">
-                              <button onClick={() => navigate(`/report/${student.id}`)} className="text-blue-600 hover:text-blue-800 font-bold flex items-center gap-1">
-                                <FileText className="w-4 h-4" /> View
-                              </button>
+                              <div className="flex items-center justify-end gap-2">
+                                <button onClick={() => navigate(`/report/${student.id}`)} className="text-blue-600 hover:text-blue-800 font-bold inline-flex items-center gap-1">
+                                  <FileText className="w-4 h-4" /> View
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    const { doc, fileName } = generateStudentReportPdf({
+                                      student,
+                                      users,
+                                      questions,
+                                      assessments,
+                                      cceMarks,
+                                      skillClubMarks,
+                                      studentTasks,
+                                      taskTemplates,
+                                      settings,
+                                    });
+                                    doc.save(fileName);
+                                  }}
+                                  className="text-emerald-600 hover:text-emerald-800 font-bold inline-flex items-center gap-1 bg-emerald-50 hover:bg-emerald-100 px-2.5 py-1 rounded-lg border border-emerald-200 transition-colors"
+                                  title="Download Student Report Card PDF"
+                                >
+                                  <Download className="w-3.5 h-3.5" /> PDF
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         );
@@ -2450,6 +2480,16 @@ export default function AdminDashboard() {
             </div>
           </div>
         )}
+        <CCEMasterPdfModal
+          isOpen={isMasterPdfOpen}
+          onClose={() => setIsMasterPdfOpen(false)}
+          students={filteredCceStudents}
+          subjects={subjects}
+          cceMarks={cceMarks}
+          settings={settings}
+          classGrade={cceClassFilters.classGrade}
+          section={cceClassFilters.section}
+        />
       </div>
     </Layout>
   );

@@ -1,9 +1,10 @@
 import { Layout } from '../components/ui/Layout';
 import { useStore } from '../lib/store';
 import { useParams, useNavigate } from 'react-router-dom';
-import { GraduationCap, Printer, ArrowLeft, Sparkles, BookOpen, Award, CheckCircle2, Circle, FileText, AlertTriangle } from 'lucide-react';
+import { GraduationCap, Printer, ArrowLeft, Sparkles, BookOpen, Award, CheckCircle2, FileText, AlertTriangle, Download } from 'lucide-react';
 import { getGradeFromPercentage } from '../types';
 import { matchesMonth } from '../lib/utils';
+import { generateStudentReportPdf } from '../lib/studentReportPdf';
 
 export default function ReportCard() {
   const { studentId } = useParams();
@@ -84,11 +85,14 @@ export default function ReportCard() {
     const hasAbsent = marks.some(m => m.score === 'Ab');
     const allAbsent = marks.every(m => m.score === 'Ab');
     
-    const totalScore = marks.reduce((sum, m) => sum + (m.score === 'Ab' ? 0 : m.score), 0);
-    const totalMax = marks.reduce((sum, m) => sum + m.maxScore, 0);
+    const totalScore = marks.reduce((sum, m) => sum + (m.score === 'Ab' ? 0 : Number(m.score) || 0), 0);
+    const totalMax = marks.reduce((sum, m) => sum + (Number(m.maxScore) || 0), 0);
     const outOf30 = totalMax > 0 ? (totalScore / totalMax) * 30 : 0;
-    const percentage = (outOf30 / 30) * 100;
-    return { subject, outOf30, percentage, count: marks.length, totalScore, totalMax, hasAbsent, allAbsent };
+    const percentage = totalMax > 0 ? (totalScore / totalMax) * 100 : 0;
+    const breakdown = marks
+      .map(m => `${m.cceLevel}: ${m.score === 'Ab' ? 'Ab' : m.score}/${m.maxScore}`)
+      .join(' • ');
+    return { subject, outOf30, percentage, count: marks.length, totalScore, totalMax, hasAbsent, allAbsent, breakdown };
   });
 
   // Calculate Academic Overall
@@ -182,92 +186,72 @@ export default function ReportCard() {
     window.print();
   };
 
+  const downloadPdfReport = () => {
+    const { doc, fileName } = generateStudentReportPdf({
+      student,
+      users,
+      questions,
+      assessments,
+      cceMarks,
+      skillClubMarks,
+      studentTasks,
+      taskTemplates,
+      settings,
+    });
+    doc.save(fileName);
+  };
+
   const isReportEmpty = aggregatedMarks.length === 0 && wellbeingList.every(item => item.score === null) && studentCompletedTasks.length === 0 && studentClubMarks.length === 0;
 
   return (
     <div className="print-report-wrapper">
       <Layout>
         {/* Top Action Bar (hidden in print) */}
-        <div className="mb-4 flex justify-between items-center print:hidden w-full px-4">
+        <div className="mb-4 flex flex-wrap justify-between items-center gap-3 print:hidden w-full px-4">
           <button 
             onClick={() => navigate(-1)} 
             className="flex items-center gap-2 text-slate-600 hover:text-blue-700 transition-colors text-xs font-black uppercase tracking-wider bg-white px-4 py-2 rounded-xl border border-slate-200 shadow-sm"
           >
             <ArrowLeft className="w-4 h-4" /> Back to List
           </button>
-          <button 
-            onClick={printReport}
-            disabled={isReportEmpty || (!isReady && !isPrivileged)}
-            className="flex items-center gap-2 bg-blue-700 text-white px-5 py-2 rounded-xl font-black hover:bg-blue-800 transition-all shadow-md text-xs uppercase tracking-wider disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Printer className="w-4 h-4" /> Print Report Card (Full A4)
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button 
+              onClick={downloadPdfReport}
+              className="flex items-center gap-2 bg-emerald-600 text-white px-5 py-2 rounded-xl font-black hover:bg-emerald-700 transition-all shadow-md text-xs uppercase tracking-wider"
+            >
+              <Download className="w-4 h-4" /> Download Report Card (PDF)
+            </button>
+            <button 
+              onClick={printReport}
+              className="flex items-center gap-2 bg-blue-700 text-white px-5 py-2 rounded-xl font-black hover:bg-blue-800 transition-all shadow-md text-xs uppercase tracking-wider"
+            >
+              <Printer className="w-4 h-4" /> Print Report Card (Full A4)
+            </button>
+          </div>
         </div>
 
-        {!isReady && !isPrivileged && (
-          <div className="w-full bg-white p-12 rounded-3xl border border-slate-200 text-center shadow-xl mb-6 max-w-2xl mx-auto mt-10 animate-in zoom-in duration-300">
-            <div className="w-20 h-20 bg-amber-50 text-amber-500 rounded-full flex items-center justify-center mx-auto mb-6 border-4 border-white shadow-lg">
-              <AlertTriangle className="w-10 h-10" />
-            </div>
-            <h3 className="text-2xl font-black text-slate-900 mb-3 uppercase tracking-tight">Report Not Generated</h3>
-            <p className="text-slate-500 text-sm leading-relaxed mb-8 font-medium">
-              Grand Campus Assurance requires all evaluations to be finalized before generating the official transcript. Currently, the following requirements are missing:
-            </p>
-            
-            <div className="space-y-3 mb-8 text-left max-w-xs mx-auto">
-              {!assessmentsCompleted && (
-                <div className="flex items-center gap-3 p-3 bg-rose-50 rounded-xl border border-rose-100">
-                  <div className="w-2 h-2 bg-rose-500 rounded-full animate-pulse" />
-                  <span className="text-[11px] font-black text-rose-700 uppercase tracking-wider">Behavioural Assessments</span>
-                </div>
-              )}
-              {!tasksCompleted && (
-                <div className="flex items-center gap-3 p-3 bg-amber-50 rounded-xl border border-amber-100">
-                  <div className="w-2 h-2 bg-amber-500 rounded-full animate-pulse" />
-                  <span className="text-[11px] font-black text-amber-700 uppercase tracking-wider">Assigned Task Completion</span>
-                </div>
-              )}
-            </div>
-
-            <div className="bg-slate-50 p-4 rounded-xl text-[10px] text-slate-400 font-bold uppercase tracking-widest border border-slate-100">
-              Please contact your Mentor or Grade Head to finalize your monthly records.
-            </div>
-          </div>
-        )}
-
-        {!isReady && isPrivileged && (
-          <div className="w-full bg-amber-600 text-white p-4 rounded-xl shadow-lg mb-6 flex items-center justify-between animate-in slide-in-from-top duration-300 print:hidden">
+        {!isReady && (
+          <div className="w-full bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-xl shadow-sm mb-6 flex items-center justify-between animate-in slide-in-from-top duration-300 print:hidden">
             <div className="flex items-center gap-3">
-              <div className="bg-white/20 p-2 rounded-lg">
+              <div className="bg-amber-100 p-2 rounded-lg text-amber-700">
                 <AlertTriangle className="w-5 h-5" />
               </div>
               <div>
-                <p className="text-xs font-black uppercase tracking-widest">Incomplete Data Warning</p>
-                <p className="text-[10px] font-bold opacity-90">This report is visible to you as {currentUser?.role}, but it is BLOCKED for students because tasks/assessments are incomplete.</p>
+                <p className="text-xs font-black uppercase tracking-widest">Provisional Report (In Progress)</p>
+                <p className="text-[11px] font-bold text-amber-700">Some assessments or monthly tasks are still incomplete, but you can view, print, and download this report card.</p>
               </div>
             </div>
-            <span className="text-[10px] font-black bg-white/20 px-2 py-1 rounded uppercase">Preview Mode</span>
+            <span className="text-[10px] font-black bg-amber-200/70 text-amber-900 px-2.5 py-1 rounded uppercase shrink-0">Provisional</span>
           </div>
         )}
 
-        {(isReady || isPrivileged) && (
-          <>
-            {isReportEmpty && !isPrivileged && (
-              <div className="w-full bg-white p-12 rounded-2xl border border-slate-200 text-center shadow-sm mb-6">
-                <div className="w-16 h-16 bg-slate-50 text-slate-400 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <FileText className="w-8 h-8" />
-                </div>
-                <h3 className="text-xl font-black text-slate-800 mb-2">No Records Found</h3>
-                <p className="text-slate-500 max-w-md mx-auto text-sm">There are no academic marks, assessments, or tasks logged for <strong>{month}</strong> yet. Please check again once your teachers have completed your evaluations.</p>
-              </div>
-            )}
-
-            {isReportEmpty && isPrivileged && (
-              <div className="w-full bg-amber-50 p-6 rounded-2xl border border-amber-200 text-center shadow-sm mb-6 print:hidden">
-                <h3 className="text-lg font-black text-amber-800 mb-1">Administrative Note: No Data</h3>
-                <p className="text-amber-700 text-sm">This report card is currently blank for <strong>{month}</strong> because no marks or assessments have been synced for this student. Ensure teachers have entered data for this period.</p>
-              </div>
-            )}
+        <>
+          {isReportEmpty && (
+            <div className="w-full bg-slate-50 p-5 rounded-2xl border border-slate-200 text-center shadow-sm mb-6 print:hidden">
+              <h3 className="text-base font-black text-slate-800 mb-1">No Records Synced Yet</h3>
+              <p className="text-slate-600 text-xs">No academic marks, assessments, or tasks are logged for <strong>{month}</strong> yet. You can still download the provisional report card.</p>
+            </div>
+          )}
 
             {/* Main Printable Card (Full Width Optimized) */}
             <div className="print-report-container bg-white p-8 sm:p-16 rounded-2xl shadow-2xl border-2 border-slate-900/10 w-full print:p-8 print:shadow-none print:border-none print:max-w-full text-slate-900 leading-relaxed relative overflow-hidden print:overflow-visible min-h-[1100px] print:min-h-0">
@@ -493,7 +477,14 @@ export default function ReportCard() {
                     const grade = getGradeFromPercentage(mark.percentage);
                     return (
                       <tr key={i} className="hover:bg-slate-50/70">
-                        <td className="px-3 py-1.5 font-bold text-slate-900 truncate max-w-[140px] print:max-w-none print:py-3 print:px-4">{mark.subject}</td>
+                        <td className="px-3 py-1.5 font-bold text-slate-900 max-w-[160px] print:max-w-none print:py-3 print:px-4">
+                          <div className="truncate">{mark.subject}</div>
+                          {mark.breakdown && (
+                            <div className="text-[7.5px] font-semibold text-slate-500 leading-tight mt-0.5 print:text-[9px]">
+                              {mark.breakdown}
+                            </div>
+                          )}
+                        </td>
                         <td className="px-2 py-1.5 text-right font-medium text-slate-600 print:py-3 print:px-4">
                           {mark.allAbsent ? (
                             <span className="text-rose-600 font-black">Ab</span>
@@ -622,8 +613,7 @@ export default function ReportCard() {
         </div>
 
       </div>
-          </>
-        )}
+        </>
       </Layout>
     </div>
   );
