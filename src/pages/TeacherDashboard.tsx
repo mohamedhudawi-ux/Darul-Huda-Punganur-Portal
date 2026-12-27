@@ -10,6 +10,7 @@ import { motion } from 'motion/react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { CCEMarksManager } from '../components/CCEMarksManager';
 import { CCEMarksSummary } from '../components/CCEMarksSummary';
+import { TeacherClassReport } from '../components/TeacherClassReport';
 import { TeacherTaskVerifier } from '../components/TeacherTaskVerifier';
 import { Question, User } from '../types';
 import { ProgressChart } from '../components/ProgressChart';
@@ -33,7 +34,7 @@ export default function TeacherDashboard() {
   } = useStore();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  const tabParam = searchParams.get('tab') as 'assessments' | 'cce' | 'activities' | 'help' | null;
+  const tabParam = searchParams.get('tab') as 'assessments' | 'cce' | 'reports' | 'activities' | 'help' | null;
   const activeTab = tabParam || 'assessments';
 
   const setActiveTab = (tab: string) => {
@@ -683,8 +684,10 @@ export default function TeacherDashboard() {
                         const hasAssessed = !!existingAssmt;
 
                         return (
-                          <button
+                          <div
                             key={student.id}
+                            role="button"
+                            tabIndex={0}
                             onClick={() => {
                               setSelectedStudent(student.id);
                               if (existingAssmt && existingAssmt.scores) {
@@ -693,7 +696,18 @@ export default function TeacherDashboard() {
                                 setScores({});
                               }
                             }}
-                            className="group w-full text-left p-5 rounded-2xl border-2 border-slate-200/80 bg-white hover:border-indigo-500 hover:shadow-lg hover:shadow-indigo-500/10 transition-all flex items-center justify-between"
+                            onKeyDown={(e) => {
+                              if (e.key === 'Enter' || e.key === ' ') {
+                                e.preventDefault();
+                                setSelectedStudent(student.id);
+                                if (existingAssmt && existingAssmt.scores) {
+                                  setScores(existingAssmt.scores);
+                                } else {
+                                  setScores({});
+                                }
+                              }
+                            }}
+                            className="group w-full text-left p-5 rounded-2xl border-2 border-slate-200/80 bg-white hover:border-indigo-500 hover:shadow-lg hover:shadow-indigo-500/10 transition-all flex items-center justify-between cursor-pointer"
                           >
                             <div className="flex items-center gap-4">
                               <div className={`w-13 h-13 rounded-2xl flex items-center justify-center text-base font-black uppercase transition-all ${
@@ -755,7 +769,7 @@ export default function TeacherDashboard() {
                               )}
                               <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-indigo-600 group-hover:translate-x-1 transition-all" />
                             </div>
-                          </button>
+                          </div>
                         );
                       })}
                     </div>
@@ -777,6 +791,13 @@ export default function TeacherDashboard() {
           <div className="space-y-8 animate-in fade-in duration-500">
             <CCEMarksManager />
             <CCEMarksSummary />
+          </div>
+        )}
+
+        {/* Class Reports Tab (Subject-only, no publish options) */}
+        {activeTab === 'reports' && (
+          <div className="space-y-8 animate-in fade-in duration-500">
+            <TeacherClassReport />
           </div>
         )}
 

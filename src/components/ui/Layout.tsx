@@ -143,6 +143,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
                   <div className="pt-4 pb-2 px-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Mentorship</div>
                   <NavItem to="/teacher?tab=assessments" icon={CheckSquare} label="Assessment Grid" />
                   <NavItem to="/teacher?tab=cce" icon={BookOpen} label="CCE Marks Entry" />
+                  <NavItem to="/teacher?tab=reports" icon={Printer} label="Class Reports" />
                   <NavItem to="/teacher?tab=activities" icon={Trophy} label="Activity Center" />
                   
                   <div className="pt-4 pb-2 px-4 text-[10px] font-black uppercase tracking-widest text-slate-500">Resources</div>
@@ -291,7 +292,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
           </div>
         )}
 
-        <main className={`flex-1 w-full ${location.pathname.includes('/report/') || (location.pathname.includes('/admin') && location.search.includes('tab=reports')) ? 'max-w-full' : 'max-w-7xl'} mx-auto p-4 sm:p-6 lg:p-8 print:p-0 overflow-y-auto print:overflow-visible`}>
+        <main className={`flex-1 w-full ${location.pathname.includes('/report/') || (location.pathname.includes('/admin') && location.search.includes('tab=reports')) || (location.pathname.includes('/teacher') && location.search.includes('tab=reports')) ? 'max-w-full' : 'max-w-7xl'} mx-auto p-4 sm:p-6 lg:p-8 print:p-0 overflow-y-auto print:overflow-visible`}>
           <AnimatePresence mode="wait">
             <motion.div
               key={location.pathname + location.search}
